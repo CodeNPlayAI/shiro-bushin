@@ -51,7 +51,7 @@ export function waves(st, i, final) {
   i = late(i); const k = 1 + i * .17 + (final ? .5 : 0), n = a => Math.max(1, Math.round(a * k)), kr = i > 1 ? 1 : 0, w = [[['ashi', n(8), .9]], [['yari', n(5), 1.2], ['ashi', n(6), .8, kr]]]; if (i > 0) w.push([['kiba', n(4), 1.1], ['shino', n(3), 1.4]]); if (i > 3) w[0].push(['tsui', Math.max(1, Math.round(k * .8)), 5]); if (i > 1) w.push([['take', n(3), 2.1], ['yari', n(6), 1, kr]]); if (i > 3) w.push([['ashi', n(10), .6]]); if (i > 5) w.push([['shino', n(6), .9], ['kiba', n(5), .9, 1]]); if (i > 2 || final) w.push([['yari', n(7), .8], ['sho', final ? 3 : 1, 4]]); return w; }
 /** 11度目からは、敵の強まり方をゆるめる */
 const late = i => i > 10 ? 10 + (i - 10) * .3 : i;
-export const foeHp = (st, i, final) => st ? 2.1 * Math.pow(1.25, late(i)) * (final ? 1.1 : 1) : 1.4 + Math.min(i, 9) * .48;
+export const foeHp = (st, i, final) => st ? 2.8 * Math.pow(1.25, late(i)) * (final ? 1.1 : 1) : 1.4 + Math.min(i, 9) * .48;
 export const PLAN = { rin: { n: '山城', d: '三の丸から二の丸、本丸へと、らせんに登る' } };
 export const LAND = [
   { n: '青葉', g: ['#66793f', '#566a38', '#7a874c'], tree: ['#3c5638', '#4a6440', '#5c7549'] }, { n: '桜', g: ['#6c7d45', '#5b6f3c', '#808c52'], tree: ['#415c40', '#52694a', '#667d54'], sakura: 1 },
