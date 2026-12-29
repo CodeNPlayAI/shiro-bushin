@@ -47,11 +47,13 @@ export const FOE = {
 export const BAND = ['野武士', '山賊', '荒くれ者', '流れ者の一団', '隣の谷の衆', '国境の軍勢'], CLAN = ['黒鷲勢', '赤牙勢', '荒波勢', '鉄扇勢', '夜叉勢', '嵐山勢', '鬼灯勢'];
 /** 攻め手の編成。st 0 は陣、1 は山城、i は何度目か。波ごとに [種類, 人数, 間隔, 道] の並び */
 export function waves(st, i, final) {
-  if (!st) return [[[['ashi', 5, 1.6]]], [[['ashi', 5, 1.5]], [['ashi', 6, 1.1]]], [[['ashi', 7, 1.2]], [['yari', 3, 1.8], ['ashi', 5, 1.2]]], [[['ashi', 9, 1]], [['yari', 5, 1.5]], [['kiba', 3, 1.6]]], [[['yari', 7, 1.3]], [['kiba', 4, 1.3], ['ashi', 8, .9]], [['take', 3, 2.6], ['yari', 5, 1.2]]], [[['kiba', 6, 1.1]], [['take', 4, 2.1], ['yari', 8, 1.1]], [['ashi', 12, .7]]], [[['yari', 10, 1]], [['ashi', 14, .6], ['kiba', 5, 1.2]], [['take', 5, 1.8], ['yari', 8, 1]]], [[['ashi', 14, .6]], [['yari', 10, .9], ['take', 4, 2]], [['kiba', 8, .8]], [['yari', 8, .8], ['sho', 1, 1]]]][Math.min(7, i)];
-  i = late(i); const k = 1 + i * .17 + (final ? .5 : 0), n = a => Math.max(1, Math.round(a * k)), kr = i > 1 ? 1 : 0, w = [[['ashi', n(8), .9]], [['yari', n(5), 1.2], ['ashi', n(6), .8, kr]]]; if (i > 0) w.push([['kiba', n(4), 1.1], ['shino', n(3), 1.4]]); if (i > 3) w[0].push(['tsui', Math.max(1, Math.round(k * .8)), 5]); if (i > 1) w.push([['take', n(3), 2.1], ['yari', n(6), 1, kr]]); if (i > 3) w.push([['ashi', n(10), .6]]); if (i > 5) w.push([['shino', n(6), .9], ['kiba', n(5), .9, 1]]); if (i > 2 || final) w.push([['yari', n(7), .8], ['sho', final ? 3 : 1, 4]]); return w; }
+  if (!st) return [[[['ashi', 5, 1.6]]], [[['ashi', 5, 1.5]], [['ashi', 6, 1.1]]], [[['ashi', 7, 1.2]], [['yari', 3, 1.8], ['ashi', 5, 1.2]]], [[['ashi', 9, 1]], [['yari', 5, 1.5]], [['kiba', 3, 1.6]]], [[['yari', 7, 1.3]], [['kiba', 4, 1.3], ['ashi', 8, .9]], [['take', 3, 2.6], ['yari', 5, 1.2]]], [[['kiba', 6, 1.1]], [['take', 4, 2.1], ['yari', 8, 1.1]], [['ashi', 12, .7]]], [[['yari', 10, 1]], [['ashi', 14, .6], ['kiba', 5, 1.2]], [['take', 5, 1.8], ['yari', 8, 1]]], [[['ashi', 14, .6]], [['yari', 10, .9], ['take', 4, 2]], [['kiba', 8, .8]], [['yari', 8, .8], ['sho', 1, 1]]]][camp(i)];
+  i = late(i); const k = 1 + i * .1 + (final ? .3 : 0), n = a => Math.max(1, Math.round(a * k)), kr = i > 1 ? 1 : 0, w = [[['ashi', n(8), .9]], [['yari', n(5), 1.2], ['ashi', n(6), .8, kr]]]; if (i > 0) w.push([['kiba', n(4), 1.1], ['shino', n(3), 1.4]]); if (i > 3) w[0].push(['tsui', Math.max(1, Math.round(k * .8)), 5]); if (i > 1) w.push([['take', n(3), 2.1], ['yari', n(6), 1, kr]]); if (i > 3) w.push([['ashi', n(10), .6]]); if (i > 5) w.push([['shino', n(6), .9], ['kiba', n(5), .9, 1]]); if (i > 2 || final) w.push([['yari', n(7), .8], ['sho', final ? 3 : 1, 4]]); while (w.length > (final ? 5 : 4)) { const b = w.splice(2, 1)[0]; w[2] = [...b, ...w[2]]; } return w; }
 /** 11度目からは、敵の強まり方をゆるめる */
-const late = i => i > 10 ? 10 + (i - 10) * .3 : i;
-export const foeHp = (st, i, final) => st ? 2.8 * Math.pow(1.25, late(i)) * (final ? 1.1 : 1) : 1.4 + Math.min(i, 9) * .48;
+const late = i => { i *= 1.6; return i > 10 ? 10 + (i - 10) * .3 : i; }, camp = i => [0, 1, 2, 4, 5, 7][Math.min(5, i)];
+export const foeHp = (st, i, final) => st ? 2.8 * Math.pow(1.225, late(i)) * (final ? 1.1 : 1) : 1.4 + camp(i) * .48;
+/** 敵が来るまでの長さ */
+export const PACE = [{ n: 'のんびり', k: 1.7 }, { n: 'ふつう', k: 1 }, { n: 'せわしない', k: .5 }];
 export const PLAN = { rin: { n: '山城', d: '三の丸から二の丸、本丸へと、らせんに登る' } };
 export const LAND = [
   { n: '青葉', g: ['#66793f', '#566a38', '#7a874c'], tree: ['#3c5638', '#4a6440', '#5c7549'] }, { n: '桜', g: ['#6c7d45', '#5b6f3c', '#808c52'], tree: ['#415c40', '#52694a', '#667d54'], sakura: 1 },
@@ -66,7 +68,7 @@ export const GOALS = [
   { id: 'camp', n: '陣を張る', d: '柵で囲んだ、小さな陣をかまえる', ok: s => s.stage > 0 || s.S.stake?.lv > 0 },
   { id: 'win', n: '初陣を飾る', d: '襲ってきた者たちを追い返す', ok: s => s.wins > 0 },
   { id: 'toride', n: '砦に育てる', d: '外柵と物見櫓で、二重の守りをかためる', ok: s => s.stage > 0 || s.S.outer?.lv > 0 && (s.S.watch1.lv || s.S.watch2.lv) },
-  { id: 'rank', n: '大名になる', d: '砦を大きくし、八度勝って名を上げる', now: s => [Math.min(8, s.wins), 8], ok: s => s.stage > 0 },
+  { id: 'rank', n: '大名になる', d: '砦を大きくし、六度勝って名を上げる', now: s => [Math.min(6, s.wins), 6], ok: s => s.stage > 0 },
   { id: 'saku', n: '柵と門と出城', d: '山を柵と門で囲み、城の外に砦を築く', ok: s => s.stage > 0 && s.S.saku.lv > 1 && s.S.fort1.lv > 0 },
   { id: 'base', n: '三つの曲輪', d: '三の丸、二の丸、本丸の土台を築く', now: s => [s.stage ? [1, 2, 3].filter(k => s.S['base' + k].lv).length : 0, 3], ok: s => s.stage > 0 && s.S.base1.lv > 0 },
   { id: 'une', n: '畝堀をめぐらす', d: '斜面に畝堀を掘り、登る敵をからめとる', ok: s => s.slots.some(q => q.kind === 'une' && q.lv >= 2) },

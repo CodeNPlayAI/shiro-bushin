@@ -1,24 +1,24 @@
 // 城普請のルール本体。DOMも3Dも使わず、Nodeでも動く。第一部は陣、第二部は山城。
-import { YEAR, yearOf, KIND, MAT, MASTER, TRAIT, LORD, GIVEN, POST, BAND, CLAN, GOALS, waves, rank } from './data.js';
+import { YEAR, yearOf, KIND, MAT, MASTER, TRAIT, LORD, GIVEN, POST, BAND, CLAN, PACE, GOALS, waves, rank } from './data.js';
 import { Plan } from './plan.js';
 import { Battle } from './battle.js';
 export const newSeed = () => 1 + Math.floor(Math.random() * 1e6);
-const pick = a => a[Math.random() * a.length | 0], LOAD = { d: 24, s: 22, w: 20, t: 22, r: 16 };
-const KEEP = ['stage', 't', 't1', 'gold', 'stock', 'site', 'posts', 'houses', 'wins', 'losses', 'sieges', 'next', 'done', 'ended', 'finalWon', 'hist', 'log', 'old', 'crew', 'lord', 'nid', 'style', 'earned', 'moved', 'laid', 'hall', 'name', 'rode', 'kills', 'ease', 'rise'];
+const pick = a => a[Math.random() * a.length | 0], LOAD = { d: 28, s: 27, w: 25, t: 27, r: 16 };
+const KEEP = ['stage', 't', 't1', 'gold', 'stock', 'site', 'posts', 'houses', 'wins', 'losses', 'sieges', 'next', 'done', 'ended', 'finalWon', 'hist', 'log', 'old', 'crew', 'lord', 'nid', 'style', 'earned', 'moved', 'laid', 'hall', 'name', 'rode', 'kills', 'ease', 'rise', 'pace'];
 export class Sim {
   constructor(save, seed) {
-    const o = save ? JSON.parse(save) : null; if (o && !(o.v >= 2)) throw new Error('旧い形式の保存です'); if (o && o.v === 2) { const n = o.stage ? { saku: 3, fort1: 1 } : { outer: o.wins > 2 ? 1 : 0 }; for (const k in n) if (n[k]) o.lv[k] ??= n[k]; for (const id in o.posts) if (!POST[o.posts[id].k]) { o.gold += 40; delete o.posts[id]; } o.rise = false; if (o.next) o.next.i = Math.min(o.next.i, o.next.i); } this.seed = o?.seed ?? seed ?? newSeed(); this.on = () => {};
-    Object.assign(this, { stage: 0, t: 0, t1: 0, gold: 130, stock: { s: 0, w: 14, t: 0, d: 0 }, site: { s: 0, w: 20, t: 0, r: 6, d: 99 }, posts: {}, houses: 0, wins: 0, losses: 0, sieges: 0, next: null, done: [], ended: false, finalWon: false, hist: [], log: [], old: null, jobs: [], teams: [], nid: 1, style: null, earned: 0, moved: 0, laid: 0, hall: [], rode: 0, kills: 0, ease: 1, rise: false, lord: { n: pick(LORD) + pick(GIVEN), age: 24, end: 60 + Math.random() * 8 | 0, gen: 1 }, crew: {} });
+    const o = save ? JSON.parse(save) : null; if (o && !(o.v >= 2)) throw new Error('旧い形式の保存です'); if (o && o.v === 2) { const n = o.stage ? { saku: 3, fort1: 1 } : { outer: o.wins > 2 ? 1 : 0 }; for (const k in n) if (n[k]) o.lv[k] ??= n[k]; for (const id in o.posts) if (!POST[o.posts[id].k]) { o.gold += 40; delete o.posts[id]; } o.rise = false; if (o.next) o.next.i = Math.min(o.next.i, o.next.i); } this.seed = o?.seed ?? seed ?? newSeed(); if (o && o.v < 4) { const c = i => o.stage ? Math.floor(i / 1.6) : Math.min(5, Math.round(i * .7)); o.sieges = c(o.sieges); if (o.next) { o.next.i = c(o.next.i); if (o.next.t > o.t) o.next.t += 60; } } this.on = () => {};
+    Object.assign(this, { stage: 0, t: 0, t1: 0, gold: 130, stock: { s: 0, w: 14, t: 0, d: 0 }, site: { s: 0, w: 20, t: 0, r: 6, d: 99 }, posts: {}, houses: 0, wins: 0, losses: 0, sieges: 0, next: null, done: [], ended: false, finalWon: false, hist: [], log: [], old: null, jobs: [], teams: [], nid: 1, style: null, earned: 0, moved: 0, laid: 0, hall: [], rode: 0, kills: 0, ease: 1, rise: false, pace: 1, lord: { n: pick(LORD) + pick(GIVEN), age: 24, end: 60 + Math.random() * 8 | 0, gen: 1 }, crew: {} });
     for (const k in MASTER) this.crew[k] = this.hire(k, 26 + Math.random() * 8 | 0, 1); if (o) for (const k of KEEP) if (o[k] !== undefined) this[k] = o[k]; this.land(); this.name = new Plan(this.seed, 1).name; if (o) { for (const [id, lv] of Object.entries(o.lv)) if (this.S[id]) this.S[id].lv = lv; this.jobs = o.jobs.filter(j => this.S[j.id]); for (const j of this.jobs) j.way = {}; } this.shape(); this.team(); this.next ||= this.plot(); }
   /** 段階に合った土地と普請場をそろえる */
   land() { const P = this.plan = new Plan(this.seed, this.stage); this.slots = P.slots.map(q => ({ ...q, lv: 0, flag: P.flag })); this.S = Object.fromEntries(this.slots.map(q => [q.id, q])); for (const k of ['forest', 'field', 'lodge']) if (this.S[k]) this.S[k].lv = 1; }
-  save() { const o = { v: 3, seed: this.seed, lv: Object.fromEntries(this.slots.map(q => [q.id, q.lv])), jobs: this.jobs.map(({ way, ...j }) => j) }; for (const k of KEEP) o[k] = this[k]; return JSON.stringify(o); }
+  save() { const o = { v: 4, seed: this.seed, lv: Object.fromEntries(this.slots.map(q => [q.id, q.lv])), jobs: this.jobs.map(({ way, ...j }) => j) }; for (const k of KEEP) o[k] = this[k]; return JSON.stringify(o); }
   hire(k, age, lv, gen = 1, from) { const used = Object.values(this.crew).map(m => m.n), l = MASTER[k].l.filter(n => !used.includes(n) && !this.hall.some(h => h.n === n)); return { k, n: l.length ? pick(l) : pick(MASTER[k].l) + '二代', age, end: 58 + Math.random() * 10 | 0, lv, xp: 10 * (lv - 1) ** 2, gen, tr: Math.random() * 4 | 0, from }; }
-  get year() { return yearOf(this.t); } get season() { return Math.floor(this.t % YEAR / YEAR * 4); } get frac() { return this.t % YEAR / YEAR; } get rankN() { return this.finalWon ? 4 : this.stage ? 3 : this.wins >= 5 ? 2 : this.wins >= 1 ? 1 : 0; }
+  get year() { return yearOf(this.t); } get season() { return Math.floor(this.t % YEAR / YEAR * 4); } get frac() { return this.t % YEAR / YEAR; } get rankN() { return this.finalWon ? 4 : this.stage ? 3 : this.wins >= 4 ? 2 : this.wins >= 1 ? 1 : 0; }
   note(w, k, a, b, x = {}) { this.hist.push({ w, k, a, b, y: this.year, t: this.t | 0, st: this.stage, ...x }); if (this.hist.length > 90) { const i = this.hist.reduce((m, h, j) => h.w < this.hist[m].w ? j : m, 0); this.hist.splice(i, 1); } this.on({ e: 'note', h: this.hist.at(-1) }); }
   shape() { const S = this.S; this.plan.form(this.stage ? [0, S.base1.lv, S.base2.lv, S.base3.lv] : [0, 0, 0, 0], this.stage ? 0 : S.outer.lv); for (const q of this.slots) { q.drop = null; if (!q.ring && q.kind !== 'une') q.y = this.plan.height(q.x, q.z); } }
   // ---- 大名への昇格 ----
-  get ready() { return !this.stage && this.wins >= 8 && this.S.outer.lv > 1 && this.S.hall.lv > 1; }
+  get ready() { return !this.stage && this.wins >= 6 && this.S.outer.lv > 1 && this.S.hall.lv > 1; }
   /** 備えの場所が使えるか */
   open(p) { return p.req ? this.S[p.req].lv > 0 : !p.ring || this.S['base' + p.ring].lv > 0; }
   /** 陣をたたみ、山城の地へ移る */
@@ -59,12 +59,13 @@ export class Sim {
     Object.assign(T, go, { st: 'go', p: 0, L: this.line(T.at, go.from === 'yard' ? this.plan.yard : this.spot(go.from, T.i)) }); return true; }
   spot(site, i) { const [x, z] = this.plan.sites[site], s = -Math.sign(x) || 1; return site === 'pit' ? [x + (i % 6 - 2.5) * 1.2, z + (i % 2) * 1.2] : site === 'field' ? [x + (i % 5 - 2) * 1.4, z - 3.6] : [x + s * 3.4, z + (i % 5 - 2) * 1.1]; }
   // ---- 合戦 ----
-  plot(final) { const i = this.sieges, y = this.stage ? final ? 1.8 : i ? 2 : 4.4 : i ? 1.1 : 1.5; return { t: this.t + y * YEAR, i, who: this.stage ? final ? '天下の大軍' : CLAN[(this.seed + i) % CLAN.length] : BAND[Math.min(5, i * .75 | 0)], final: !!final, told: false, ease: this.ease }; }
+  plot(final) { const i = this.sieges, y = this.stage ? final ? 4 : i ? 6.2 : 7 : i ? 2.6 : 2.2; return { t: this.t + y * YEAR * PACE[this.pace].k, i, who: this.stage ? final ? '天下の大軍' : CLAN[(this.seed + i) % CLAN.length] : BAND[Math.min(5, i)], final: !!final, told: false, ease: this.ease }; }
+  setPace(p) { const r = PACE[p].k / PACE[this.pace].k; this.pace = p; if (this.next && !this.war) this.next.t = this.t + Math.max(4, (this.next.t - this.t) * r); }
   /** 波ごとの顔ぶれ */
   foes(N = this.next) { const w = waves(this.stage, N.i, N.final), c = {}; for (const [k, n] of w.flat()) c[k] = (c[k] || 0) + n; return { w: w.length, n: Object.values(c).reduce((a, b) => a + b, 0), c }; }
   guess() { return Battle.guess(this, this.next); }
   /** 待たずに迎え撃つ。残り時間の分だけ金が入る */
-  get rushGold() { return Math.round(Math.max(0, this.next.t - this.t) * (this.stage ? 2.6 : .5)); }
+  get rushGold() { return Math.round(Math.max(0, this.next.t - this.t) * (this.stage ? 1.4 : .5)); }
   rush() { if (this.war || !this.next || this.rise) return false; this.gold += this.rushGold; this.next.t = this.t; return true; }
   fight(dt) { const b = this.war, r = b.step(dt, this.on); if (b.gold) { this.gold += b.gold * (this.stage ? .8 : 1); this.earned += b.gold; b.gold = 0; } if (!r) return; this.war = null; const N = b.info; this.rode += b.rode; this.kills += b.kill; if (r.win) { this.wins++; this.sieges++; this.ease = 1; const g = r.gold = this.stage ? 150 + N.i * 60 + (N.final ? 1500 : 0) : 46 + N.i * 26; this.gold += g; this.crew.gun.xp += 16 + N.i * 4; if (b.rode) this.crew.horse.xp += 6 + b.rode * .6; this.note(N.final ? 18 : this.stage ? 7 + N.i * .6 : N.i ? 3 + N.i : 8, 'win', `${N.who}を${this.stage ? '退ける' : '追い返す'}`, b.leak ? `${b.n}人を迎え撃ち、${b.leak}人に入りこまれながらも守りぬきました` : `${b.n}人を迎え撃ち、一人も奥へ通しませんでした`, { id: this.stage ? 'ote' : 'stake' }); if (N.final) this.finalWon = true; if (!this.stage && this.ready) this.rise = true; }
     else { this.losses++; this.ease *= .86; const lost = r.lost = Math.round(this.gold * .2); this.gold -= lost; this.houses *= .85; this.crew.gun.xp += 20; this.note(9, 'loss', `${N.who}に攻めこまれる`, `金${lost}を失いました。備えを見直します`, { id: this.stage ? 'hon' : 'stake' }); }
