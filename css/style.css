@@ -83,3 +83,14 @@ h1{font:700 clamp(64px,13vw,150px)/1 "Kaisei Decol","Hiragino Mincho ProN",serif
 .war :is(#goal,#say){display:none!important}h1{letter-spacing:.04em}
 @media(max-width:760px){#war{top:calc(env(safe-area-inset-top) + 146px)}.mats{gap:9px}.mats b{font-size:16px}.pvw{width:150px;height:150px}}
 #cap b,#card b,.mb h2{word-break:auto-phrase;text-wrap:balance}
+
+/* 合戦 */
+#war{display:none;gap:12px;align-items:center;text-align:left;padding:9px 12px 9px 18px;border-radius:18px;background:rgba(35,30,34,.92)}.war #war{display:flex}.war.auto #war .w2{display:none}
+#war .w1{min-width:210px}#war .w1 b{font-size:16px;font-variant-numeric:tabular-nums}#war .meter{background:rgba(255,255,255,.22);height:9px;margin:4px 0 2px}#war .meter i{background:#6fc0ac}#war .meter i.bad{background:#ee7056}#war small{font-size:13px}
+.w2{display:flex;gap:7px}.w2 button{min-height:52px;min-width:98px;border-radius:13px;background:var(--red);color:#fff;font-size:14px;padding:4px 10px}.w2 button:last-child{background:#a8761c}.w2 button[disabled]{opacity:.5}.w2 [hidden]{display:none}
+.camp .mats span:not(:nth-child(2)){display:none}.card[disabled]{cursor:default}
+@media(max-width:760px){#war{left:8px!important;right:8px;width:auto!important;transform:none!important;max-width:none;padding:7px 9px 7px 13px;justify-content:space-between}#war .w1{min-width:0;flex:1}#war .w1 b{font-size:14px}.w2 button{min-width:74px;font-size:13px;padding:4px 6px}#war small{display:block}}
+@media(max-width:420px){.w2{flex-direction:column}.w2 button{min-height:44px}}
+.war #toasts{top:calc(env(safe-area-inset-top) + 196px)}
+@media(max-width:760px){.war #toasts{top:calc(env(safe-area-inset-top) + 262px)}}
+@media(max-width:420px){.m.big{flex:1 1 30%!important}.m{flex:1 1 46%;padding:5px 9px}.mats{gap:7px;justify-content:space-between}.mats span{gap:2px;font-size:13px}.mats b{font-size:14px}.ic{flex:0 0 46px}}
