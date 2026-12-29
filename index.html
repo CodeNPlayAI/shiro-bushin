@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>城普請</title>
+<meta name="description" content="日本語の城づくりゲーム。やさしい3Dの山に縄を張り、人足が運んだ石をひとつずつ積んで石垣を築き、門、櫓、水堀、御殿、五重の天守を何代もかけて上げる。四季がめぐり、冬は雪が積もる。敵は手薄な門をねらって攻めてくるので、どこから固めるかが腕の見せどころ。8つの目標を達成するとエンディングになり、城の歩みを約1分の映像で振り返って動画に残せる。遊ぶたびに地形と縄張りが変わり、天守の色や屋根、飾りを選べる。普請奉行AIに任せる自動運転と、荷車や石積みをカメラが追う観賞モードがある。Japanese castle building strategy game, siege defense, idle watch mode, Three.js 3D browser game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body class="title">
+<canvas id="view" aria-label="3Dの城"></canvas>
+<header id="hud">
+  <div class="m big"><small>金</small><b id="h-gold">0</b><em id="h-tax"></em></div>
+  <div class="m"><small>普請小屋の荷</small><div class="mats"><span>石<b id="h-s"></b></span><span>木<b id="h-w"></b></span><span>瓦<b id="h-t"></b></span></div></div>
+  <div class="m day"><small id="h-sea"></small><b id="h-year"></b></div>
+  <div id="speed" role="group" aria-label="時間の速さ"><button data-a="speed" data-v="0" aria-label="一時停止">止</button><button data-a="speed" data-v="1">1倍</button><button data-a="speed" data-v="2">2倍</button><button data-a="speed" data-v="4">4倍</button></div>
+  <button data-a="menu" class="ic" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</header>
+<div id="war" aria-live="polite"></div>
+<div id="say" aria-live="polite"><span class="hat"></span><div><b></b><p></p></div></div>
+<button id="goal" data-a="goal"></button>
+<aside id="sheet" aria-label="メニュー"></aside>
+<nav id="nav" aria-label="メニュー">
+  <button data-a="open" data-v="build"><svg viewBox="0 0 24 24"><path d="M4 21V11l8-6 8 6v10zM2 12l10-8 10 8M10 21v-6h4v6"/></svg>普請<i id="n-build"></i></button>
+  <button data-a="open" data-v="guard"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.500 7.500-8 9-4.500-1.500-8-4-8-9V6z"/></svg>備え</button>
+  <button data-a="open" data-v="people"><svg viewBox="0 0 24 24"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-4 2.500-6 6-6s6 2 6 6M16 11a3 3 0 1 0 0-6M17 14c3 .3 5 2.300 5 6"/></svg>人と町</button>
+  <button data-a="auto" id="b-auto" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10c0-4 3.500-6 8-6s8 2 8 6zM7 10v5a5 5 0 0 0 10 0v-5M9.500 14v.5M14.500 14v.5"/></svg>奉行AI</button>
+  <button data-a="watch" class="hot"><svg viewBox="0 0 24 24"><path d="M3 7h11v10H3zM14 11l7-4v10l-7-4"/></svg>眺める</button>
+</nav>
+<section id="watch" aria-label="観賞モード">
+  <div id="cap"><small></small><b></b><p></p></div>
+  <div id="wbar"><button data-a="exit">操作に戻る</button><button data-a="next">次の場面</button><button data-a="wspeed" id="wspeed">1倍</button><button data-a="sound" class="snd">音</button></div>
+</section>
+<div id="toasts" aria-live="polite"></div>
+<div id="card" aria-live="polite"></div>
+<div id="modal"></div>
+<div id="recm">録画中。約1分、この画面を開いたままにしてください</div>
+<div id="fade"></div>
+<section id="title">
+  <div class="tt"><h1>城普請</h1><p>なにもない山に、石をひとつずつ積む。<br>何代もかけて、五重の天守を上げる城づくり</p>
+  <div class="tb" id="tb"></div></div>
+</section>
+<section id="nogl" hidden>
+  <div><h1>城普請</h1><p><b>このブラウザでは、3Dの城を表示できません。</b></p><p>このゲームは、ブラウザの3D表示機能（WebGL 2）を使います。次の方法をお試しください。</p>
+  <ul><li>最新の Chrome、Edge、Safari、Firefox で開く</li><li>ブラウザの設定で「ハードウェア アクセラレーション」を有効にする</li><li>アプリの中の画面で開いているときは、いつものブラウザで開き直す</li></ul>
+  <p>なにもない山に石垣を積み、門や櫓、五重の天守を築いて、天下の大軍を退けるゲームです。</p></div>
+</section>
+<script type="module">
+// 3D表示が使えるか確かめてから始める。使えないときは案内を出す
+const c = document.createElement('canvas').getContext('webgl2'), no = e => { if (e) console.error(e); document.getElementById('nogl').hidden = false; document.body.className = 'nogl'; };
+if (c) { c.getExtension('WEBGL_lose_context')?.loseContext(); import('./js/main.js').catch(no); } else no();
+</script>
+</body>
+</html>

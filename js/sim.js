@@ -1,0 +1,78 @@
+// 城普請のルール本体。DOMも3Dも使わず、Nodeでも動く。
+import { YEAR, yearOf, SEASON, KIND, MAT, MASTER, TRAIT, LORD, GIVEN, FOE, GOALS, foePower, FINAL, rank } from './data.js';
+import { Plan } from './plan.js';
+import { Battle } from './battle.js';
+export const newSeed = () => 1 + Math.floor(Math.random() * 1e6);
+const pick = a => a[Math.random() * a.length | 0], LOAD = { s: 9, w: 10, t: 14, r: 12 };
+const KEEP = ['t', 'gold', 'stock', 'site', 'houses', 'wins', 'losses', 'sieges', 'next', 'done', 'ended', 'finalWon', 'hist', 'log', 'crew', 'lord', 'nid', 'style', 'earned', 'moved', 'laid', 'hall', 'rain', 'name'];
+export class Sim {
+  constructor(save, seed) {
+    const o = save ? JSON.parse(save) : null; this.seed = o?.seed ?? seed ?? newSeed(); const P = this.plan = new Plan(this.seed); this.on = () => {}; this.slots = P.slots.map(q => ({ ...q, lv: 0 })); this.S = Object.fromEntries(this.slots.map(q => [q.id, q])); for (const k of ['quarry', 'forest', 'field', 'lodge']) this.S[k].lv = 1;
+    Object.assign(this, { t: 0, gold: 420, stock: { s: 20, w: 30, t: 0 }, site: { s: 10, w: 10, t: 0, r: 0 }, houses: 0, wins: 0, losses: 0, sieges: 0, next: null, done: [], ended: false, finalWon: false, hist: [], log: [], jobs: [], teams: [], nid: 1, style: null, earned: 0, moved: 0, laid: 0, inc: 0, hall: [], rain: 0, name: P.name, lord: { n: pick(LORD) + pick(GIVEN), age: 24, end: 58 + Math.random() * 8 | 0, gen: 1 }, crew: {} });
+    for (const k in MASTER) this.crew[k] = this.hire(k, 26 + Math.random() * 8 | 0, 1);
+    if (o) { for (const k of KEEP) if (o[k] !== undefined) this[k] = o[k]; for (const [id, lv] of Object.entries(o.lv)) if (this.S[id]) this.S[id].lv = lv; this.jobs = o.jobs.filter(j => this.S[j.id]); for (const j of this.jobs) j.way = {}; }
+    this.team(); this.next ||= this.plot();
+  }
+  save() { const o = { v: 1, seed: this.seed, lv: Object.fromEntries(this.slots.map(q => [q.id, q.lv])), jobs: this.jobs.map(({ way, ...j }) => j) }; for (const k of KEEP) o[k] = this[k]; return JSON.stringify(o); }
+  hire(k, age, lv, gen = 1, from) { const used = Object.values(this.crew).map(m => m.n), l = MASTER[k].l.filter(n => !used.includes(n) && !this.hall.some(h => h.n === n)); return { k, n: l.length ? pick(l) : pick(MASTER[k].l) + '二代', age, end: 58 + Math.random() * 10 | 0, lv, xp: 14 * (lv - 1) ** 2, gen, tr: Math.random() * 4 | 0, from }; }
+  get year() { return yearOf(this.t); } get season() { return Math.floor(this.t % YEAR / YEAR * 4); } get frac() { return this.t % YEAR / YEAR; }
+  note(w, k, a, b, x = {}) { this.hist.push({ w, k, a, b, y: this.year, t: this.t | 0, ...x }); if (this.hist.length > 90) { const i = this.hist.reduce((m, h, j) => h.w < this.hist[m].w ? j : m, 0); this.hist.splice(i, 1); } this.on({ e: 'note', h: this.hist.at(-1) }); }
+  // ---- 普請 ----
+  busy(id) { return this.jobs.find(j => j.id === id); }
+  get maxJobs() { return [1, 2, 3, 3, 4, 5][this.S.lodge.lv]; }
+  cost(q, lv = q.lv) { const K = KIND[q.kind], f = q.kind === 'wall' ? q.len / 26 * (.45 + q.h / 5.6) : q.kind === 'tower' || q.kind === 'gate' ? [0, 1.25, 1.1, 1][q.ring] : 1, r = (a, u = 1) => Math.max(a[lv] ? 1 : 0, Math.round((a[lv] || 0) * f / u) * u); return { c: r(K.c, 10), s: r(K.s), w: r(K.w), t: r(K.t), k: K.k[lv] * .8 * (q.kind === 'wall' ? .6 + f * .4 : 1) }; }
+  /** 始められない理由。空文字なら始められる */
+  why(q) {
+    const K = KIND[q.kind], L = id => this.S[id]?.lv ?? 9; if (q.lv >= K.lv.length) return 'これ以上は手を入れられません'; if (this.busy(q.id)) return '普請中です';
+    if (q.kind === 'tower') { const n = q.need.filter(id => L(id) < Math.max(1, q.lv)); if (n.length) return `先に「${this.S[n[0]].n}」が必要です`; } if (q.kind === 'gate' && q.lv && L(`w${q.ring}${q.f}`) < q.lv) return `先に「${this.S[`w${q.ring}${q.f}`].n}」${q.lv > 1 ? 'の二段階目' : ''}が必要です`;
+    if (q.kind === 'keep') { const w = 'FRBL'.split('').map(f => L('w1' + f)), need = q.lv < 3 ? 1 : 2; if (Math.min(...w) < need) return need > 1 ? '先に、本丸の石垣をすべて「打込接ぎ」にします' : '先に、本丸の石垣を四面とも築きます'; } if (q.kind === 'moat' && q.lv && L('w3F') < 1) return '先に「三の丸正面の石垣」が必要です';
+    if (this.cost(q).t && !this.S.kiln.lv) return '瓦がいります。先に「瓦窯」を築きます'; return ''; }
+  start(q) { if (this.why(q) || this.jobs.length >= this.maxJobs) return null; const c = this.cost(q); if (this.gold < c.c) return null; this.gold -= c.c; const j = { id: q.id, lv: q.lv + 1, need: { s: c.s, w: c.w, t: c.t }, got: { s: 0, w: 0, t: 0 }, k: c.k, p: 0, t0: this.t, way: {} }; this.jobs.push(j); this.on({ e: 'start', j, q }); return j; }
+  title(q, lv = q.lv) { const K = KIND[q.kind]; return q.kind === 'wall' ? `${q.n}（${K.lv[lv - 1]?.replace(/の石垣.*/, '') || '土の斜面'}）` : q.kind === 'tower' || q.kind === 'gate' ? `${q.n}（${K.lv[lv - 1] || (q.kind === 'gate' ? '木戸' : '予定地')}）` : lv ? K.lv[lv - 1] : q.n; }
+  finish(j) {
+    this.jobs.splice(this.jobs.indexOf(j), 1); const q = this.S[j.id]; q.lv = j.lv; this.log.push([this.t | 0, q.id, q.lv]); this.on({ e: 'built', q }); const by = this.crew[KIND[q.kind].by], first = this.slots.filter(o => o.kind === q.kind && o.lv).length === 1 && q.lv === 1;
+    if (q.kind === 'keep') { if (q.lv === 6) this.note(20, 'keep', '五重の天守、落成', `${by.n}らの手で、${this.year}年目に上棟しました`, { id: q.id }); else this.note(7 + q.lv, 'keep', q.lv === 1 ? '天守台が築かれる' : `天守、${'一二三四'[q.lv - 2]}重目が上がる`, `${by.n}の仕事です`, { id: q.id }); if (q.lv === 6) this.next = this.plot(true); } else if (first || q.lv === KIND[q.kind].lv.length) this.note((first ? 6 : 4) + q.lv, 'build', `${this.title(q)}`, `${by.n}らが仕上げました`, { id: q.id });
+    if (q.id === 'lodge') this.team();
+  }
+  score() { const v = k => this.slots.filter(q => q.kind === k).reduce((a, q) => a + q.lv, 0); return { guard: v('wall') * 2 + v('tower') * 3 + v('gate') * 4 + v('moat') * 6 + v('armory') * 4 + v('barracks') * 3, beauty: v('keep') * 9 + v('goten') * 7 + v('garden') * 9 + v('tower') + v('wall') + v('moat') * 4, town: Math.round(this.houses * .9) + this.S.town.lv * 6 }; }
+  // ---- 人足 ----
+  team() { const n = [0, 8, 13, 19, 25, 32][this.S.lodge.lv]; while (this.teams.length < n) { const i = this.teams.length; this.teams.push({ id: this.nid++, i, st: 'idle', at: [...this.plan.yard], wait: .3 + i * 1.3, p: 0, n: 0 }); } }
+  /** 荷を下ろす場所。石垣は、普請している面の前 */
+  dest(id) { const q = this.S[id]; if (q.kind === 'wall') { if (!q.drop) { const c = []; for (let a = -.42; a <= .43; a += .28) for (const o of [2.7, -2.4]) { const e = this.plan.edges(q.ring).filter(e => e.f === q.f).sort((x, y) => y.len - x.len)[0], x = (e.a[0] + e.b[0]) / 2 + (e.b[0] - e.a[0]) * a + e.nx * o, z = (e.a[1] + e.b[1]) / 2 + (e.b[1] - e.a[1]) * a + e.nz * o; const D = this.plan.field(this.plan.hub), k = Math.floor(z + 50) * 120 + Math.floor(x + 60); if (!this.plan.block[k] && D[k] < 1e8) c.push([D[k] + (o > 0 ? 0 : 6), x, z]); } c.sort((a, b) => a[0] - b[0]); q.drop = c[0] ? [c[0][1], c[0][2]] : [q.x - q.nx * 2.4, q.z - q.nz * 2.4]; } return q.drop; } if (q.kind === 'gate') return [q.x + q.nx * 3, q.z + q.nz * 3]; if (q.id === 'keep') return [q.x, q.z + 4.6]; if (q.id === 'moat') return [q.x, q.z + 3.4]; if (q.id === 'town') return [this.plan.spawn[0] + 1, q.z]; return [q.x, q.z + (q.d || 3) / 2 + 1]; }
+  line(a, b) { const pts = this.plan.path(a, b), d = [0]; for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return { pts, d, len: d.at(-1) }; }
+  assign(T) {
+    let b = null; for (const j of this.jobs) for (const m of 'swt') { const way = j.way[m] || 0, lack = j.need[m] - j.got[m] - way; if (lack <= 0) continue; const v = lack / j.need[m] + (this.jobs.indexOf(j) ? 0 : .15) + (this.stock[m] >= 4 || this.site[m] >= LOAD[m] * .7 ? .6 : 0); if (!b || v > b.v) b = { v, j, m, lack }; }
+    if (this.war) { if (b && this.stock[b.m] < 1) b = null; if (!b) return false; } let go;
+    if (b) { const from = this.stock[b.m] >= Math.min(LOAD[b.m], b.lack) ? 'yard' : MAT[b.m].site; go = { m: b.m, from, to: b.j.id, n: Math.min(LOAD[b.m], b.lack) }; if (from === 'yard') this.stock[b.m] -= go.n; b.j.way[b.m] = (b.j.way[b.m] || 0) + go.n; }
+    const rice = this.teams.filter(t => t.m === 'r').length; if (!go || (rice < Math.max(1, this.teams.length * .22) && this.site.r > 5 && !this.war)) { if (go) { if (go.from === 'yard') this.stock[go.m] += go.n; b.j.way[go.m] -= go.n; } if (this.site.r > 3 && rice < this.teams.length * .4) go = { m: 'r', from: 'field', to: this.S.granary?.lv ? 'granary' : 'yard', n: LOAD.r }; else { const way = m => this.stock[m] * (m === 's' ? .8 : 1) + this.teams.reduce((n, t) => n + (t !== T && t.m === m && t.st !== 'idle' ? t.n : 0), 0), c = ['s', 'w', ...(this.S.kiln.lv ? ['t'] : [])].filter(m => this.stock[m] < 60 + this.S.lodge.lv * 40).sort((a, b) => way(a) - way(b))[0]; if (!c) return false; go = { m: c, from: MAT[c].site, to: 'yard', n: LOAD[c] }; } }
+    Object.assign(T, go, { st: 'go', p: 0, L: this.line(T.at, go.from === 'yard' ? this.plan.yard : this.spot(go.from, T.i)) }); return true; }
+  spot(site, i) { const [x, z] = this.plan.sites[site], s = -Math.sign(x) || 1; return site === 'field' ? [x + (i % 5 - 2) * 1.4, z - 3.6] : [x + s * 3.4, z + (i % 5 - 2) * 1.1]; }
+  // ---- 合戦 ----
+  plot(final) { const i = this.sieges, y = final ? 2.2 : i === 0 ? 6.4 : 5 + Math.random() * 1.6; return { t: this.t + y * YEAR, power: final ? Math.max(FINAL, foePower(i)) : foePower(i) * (.92 + Math.random() * .16), who: final ? '天下の大軍' : FOE[(this.seed + i) % FOE.length], final: !!final, told: false }; }
+  foes(p) { return Math.round((300 + p * 11) / 100) * 100; }
+  guess(over, p) { return Battle.guess(this, p ?? this.next?.power ?? foePower(this.sieges), over); }
+  fight(dt) { const b = this.war, r = b.step(dt, this.on); if (!r) return; this.war = null; this.sieges++; const N = b.info; if (r.win) { this.wins++; const g = Math.round(160 + b.power * .55); this.gold += g; this.crew.gun.xp += 30 + b.power / 30; this.note(N.final ? 18 : 9 + this.sieges, 'win', `${N.who}を退ける`, r.down ? '門を破られながらも、奥で食い止めました' : `${this.plan.gates.find(g => g.id === r.route).n}で受け止め、一歩も入れませんでした`, { id: r.route, foe: b.power }); if (N.final) this.finalWon = true; }
+    else { this.losses++; const lost = Math.round(this.gold * .3); this.gold -= lost; this.houses *= .82; this.crew.gun.xp += 40; for (const id of [r.route, 'ni', 'hon']) if (this.S[id].lv > 1) { this.S[id].lv--; this.log.push([this.t | 0, id, this.S[id].lv]); this.on({ e: 'down', q: this.S[id] }); } this.note(10, 'loss', `${N.who}に攻めこまれる`, `和議を結び、金${lost}を払いました。門の普請をやり直します`, { id: 'hon' }); }
+    this.on({ e: 'over', r, N }); this.next = this.S.keep.lv >= 6 && !this.finalWon ? this.plot(true) : this.plot(); if (!r.win && N.final) this.next.t = this.t + 3.5 * YEAR; }
+  // ---- 時を進める ----
+  tick(dt) {
+    const y0 = this.year; this.t += dt; const S = this.S, aut = this.frac > .5 && this.frac < .75, win = this.frac >= .75;
+    if (this.war) this.fight(dt); else if (this.next) { if (!this.next.told && this.next.t - this.t < 1.6 * YEAR) { this.next.told = true; this.on({ e: 'news', N: this.next }); } if (this.t >= this.next.t) { this.war = new Battle(this, this.next.power); this.war.info = this.next; this.on({ e: 'war', N: this.next, route: this.war.route }); } }
+    const cs = 1 + .05 * (this.crew.mason.lv - 1), cw = 1 + .05 * (this.crew.carp.lv - 1), ct = 1 + .05 * (this.crew.tile.lv - 1), add = (m, r) => { this.site[m] = Math.min(this.site[m] + r * dt, 50 + 40 * S[MAT[m].site].lv); };
+    add('s', S.quarry.lv * 1.15 * cs * (win ? .8 : 1)); add('w', S.forest.lv * 1.05 * cw * (win ? 1.15 : 1)); if (S.kiln.lv) add('t', S.kiln.lv * 1.1 * ct); add('r', S.field.lv * (aut ? 2.4 : .5));
+    // 町と金
+    const cap = Math.min(this.plan.homes.length, S.town.lv ? 12 + S.town.lv * 24 + S.keep.lv * 4 + (S.goten1?.lv || 0) * 5 + (S.goten2?.lv || 0) * 5 + (S.garden?.lv || 0) * 8 : 0), h0 = this.houses | 0; if (this.houses < cap) this.houses = Math.min(cap, this.houses + dt * (.05 + cap * .0016)); if ((this.houses | 0) > h0) this.on({ e: 'house', n: this.houses | 0 });
+    const tax = (4 + this.houses * .19 + (S.goten1?.lv || 0) * .6 + (S.goten2?.lv || 0) * .6) * (S.keep.lv > 1 ? 1 + S.keep.lv * .04 : 1); this.gold += tax * dt; this.earned += tax * dt; this.tax = tax; this.flow = (this.flow || 0) * Math.exp(-dt / YEAR);
+    // 運ぶ
+    for (const T of this.teams) { if (T.st === 'idle') { if ((T.wait -= dt) <= 0 && !this.assign(T)) T.wait = 1.2; continue; } if (T.st === 'load') { const m = T.m; if (T.from === 'yard' || this.site[m] >= T.n) { if ((T.wait -= dt) <= 0) { if (T.from !== 'yard') this.site[m] -= T.n; T.st = 'haul'; T.p = 0; const J = this.busy(T.to); T.L = this.line(T.at, T.to === 'yard' || (!J && T.to !== 'granary') ? this.plan.yard : this.dest(T.to)); if (T.to !== 'yard' && !J && T.to !== 'granary') T.to = 'yard'; this.on({ e: 'haul', T }); } } continue; }
+      const v = T.st === 'go' ? 4 : T.m === 's' ? 2.5 : 3.1; T.p += v * dt; if (T.p < T.L.len) continue; T.at = [...T.L.pts.at(-1)]; if (T.st === 'go') { T.st = 'load'; T.wait = T.from === 'yard' ? .5 : 1; continue; }
+      const m = T.m; this.moved += T.n; if (m === 'r') { const g = T.n * (2 + (S.granary?.lv || 0) * .4); this.gold += g; this.earned += g; this.flow = (this.flow || 0) + g; } else { const j = this.busy(T.to); if (j) { j.got[m] = Math.min(j.need[m], j.got[m] + T.n); j.way[m] = Math.max(0, (j.way[m] || 0) - T.n); } else this.stock[m] += T.n; } this.on({ e: 'drop', T }); T.st = 'idle'; T.wait = .25; }
+    // 築く
+    const share = Math.max(1, this.jobs.length / 2.4); for (const j of [...this.jobs]) { const K = KIND[this.S[j.id].kind], by = K.by, M = this.crew[by], f = Math.min(1, ...['s', 'w', 't'].filter(m => j.need[m]).map(m => (j.got[m] + .001) / j.need[m])), sp = (1 + .06 * (M.lv - 1)) * (M.tr === 0 ? 1.1 : 1) / share; j.lim = f; if (j.p < f) { const p0 = j.p; j.p = Math.min(f, j.p + dt * sp / j.k * Math.min(1.25, .12 + (f - j.p) * 5)); if (this.S[j.id].kind === 'wall') this.laid += (j.p - p0) * j.need.s; } M.xp += dt * .42 * (M.tr === 1 ? 1.2 : 1) / Math.max(1, this.jobs.length * .6); if (j.need.t) this.crew.tile.xp += dt * .12; if (j.p >= .9995) this.finish(j); }
+    this.crew.gun.xp += dt * .1; this.crew.tile.xp += S.kiln.lv ? dt * .1 : 0;
+    for (const k in this.crew) { const M = this.crew[k]; if (M.lv < 10 && M.xp >= 14 * M.lv * M.lv) { M.lv++; this.on({ e: 'level', M }); if (M.lv === 7 || M.lv === 10) this.note(6 + (M.lv === 10 ? 2 : 0), 'master', `${M.n}、${rank(M.lv)}に`, `${MASTER[k].n}として、${this.name}を支えています`, { m: k }); } }
+    if (this.year > y0) this.yearly(); if ((this.aimT = (this.aimT || 0) - dt) < 0) { this.aimT = 1; for (const g of GOALS) if (!this.done.includes(g.id) && g.ok(this)) { this.done.push(g.id); this.on({ e: 'aim', g, n: this.done.length }); if (this.done.length === GOALS.length) this.on({ e: 'goal' }); } }
+  }
+  yearly() { this.lord.age++; for (const k in this.crew) { const M = this.crew[k]; M.age++; if (M.age >= M.end) { const N = this.hire(k, 24 + Math.random() * 8 | 0, Math.max(1, (M.lv >> 1) + 1 + (M.tr === 2 ? 1 : 0)), M.gen + 1, M.n); this.hall.push({ k, n: M.n, lv: M.lv, y: this.year }); this.crew[k] = N; this.note(5 + M.lv * .4, 'retire', `${rank(M.lv)}の${M.n}、隠居`, `${N.gen}代目${MASTER[k].n}の${N.n}へ、技を渡しました`, { m: k }); this.on({ e: 'retire', M, N }); } }
+    if (this.lord.age >= this.lord.end) { const o = this.lord, f = o.n.slice(0, o.n.length - GIVEN.find(g => o.n.endsWith(g)).length); this.lord = { n: f + pick(GIVEN.filter(g => !o.n.endsWith(g))), age: 22 + Math.random() * 8 | 0, end: 56 + Math.random() * 10 | 0, gen: o.gen + 1 }; this.note(9, 'lord', `${o.n}、家督をゆずる`, `${this.lord.gen}代目城主は${this.lord.n}。城づくりの志を受けつぎます`); this.on({ e: 'lord', o, N: this.lord }); } this.on({ e: 'year', y: this.year }); }
+}
